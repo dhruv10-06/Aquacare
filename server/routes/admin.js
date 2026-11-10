@@ -126,7 +126,7 @@ module.exports = function (db) {
       // 1. Process Status Change & Validate Allowed Transitions
       let newStatus = complaint.status;
       if (status !== undefined) {
-        const ALLOWED_STATUSES = ['Submitted', 'Assigned', 'In Progress', 'Awaiting Admin Verification', 'Resolved'];
+        const ALLOWED_STATUSES = ['Submitted', 'Under Review', 'Assigned', 'In Progress', 'Awaiting Admin Verification', 'Resolved'];
         if (!ALLOWED_STATUSES.includes(status)) {
           return res.status(400).json({ error: `Invalid status. Must be one of: ${ALLOWED_STATUSES.join(', ')}` });
         }
@@ -141,8 +141,9 @@ module.exports = function (db) {
         }
 
         const allowedTransitions = {
-          'Submitted': ['Assigned'],
-          'Assigned': ['In Progress', 'Submitted'],
+          'Submitted': ['Under Review', 'Assigned'],
+          'Under Review': ['Assigned', 'Submitted'],
+          'Assigned': ['In Progress', 'Under Review', 'Submitted'],
           'In Progress': ['Assigned'],
           'Awaiting Admin Verification': ['In Progress'],
           'Resolved': []
@@ -181,8 +182,8 @@ module.exports = function (db) {
         newAssignedTeam = assigned_team;
       }
 
-      // Auto-transition newly Submitted complaints to Assigned upon valid team assignment
-      if (complaint.status === 'Submitted' && newTeamId && status === undefined) {
+      // Auto-transition newly Submitted or Under Review complaints to Assigned upon valid team assignment
+      if ((complaint.status === 'Submitted' || complaint.status === 'Under Review') && newTeamId && status === undefined) {
         newStatus = 'Assigned';
       }
 

@@ -856,7 +856,7 @@ async function saveComplaintAssignment(id, currentStatus) {
   const deadline = document.getElementById(`deadline-${id}`).value;
   
   let status = undefined;
-  if (currentStatus === 'Submitted' && team_id) {
+  if ((currentStatus === 'Submitted' || currentStatus === 'Under Review') && team_id) {
     status = 'Assigned';
   }
   
