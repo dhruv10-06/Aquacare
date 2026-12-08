@@ -502,7 +502,7 @@ The `server/` directory contains nine standalone Node.js integration, security, 
 
 ---
 
-## 15. Future Improvements
+## 14. Future Improvements
 
 The following enhancements are potential next steps and are **not currently implemented**:
 
