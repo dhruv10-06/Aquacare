@@ -1,7 +1,63 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const cloudinary = require('cloudinary').v2;
 const { authenticateAdmin, JWT_SECRET } = require('../middleware/auth');
+
+const existingCloudConfig = typeof cloudinary.config === 'function' ? cloudinary.config() : null;
+if (process.env.CLOUDINARY_CLOUD_NAME && !(existingCloudConfig && existingCloudConfig.cloud_name)) {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET
+  });
+}
+
+function extractCloudinaryPublicId(imageUrl) {
+  if (!imageUrl || typeof imageUrl !== 'string') return null;
+  try {
+    const parsed = new URL(imageUrl);
+    if (!parsed.hostname.includes('cloudinary.com')) return null;
+    const uploadMarker = '/upload/';
+    const idx = parsed.pathname.indexOf(uploadMarker);
+    if (idx === -1) return null;
+    let assetPath = parsed.pathname.slice(idx + uploadMarker.length);
+    const versionMatch = assetPath.match(/(?:^|\/)v\d+\/(.+)$/);
+    if (versionMatch) {
+      assetPath = versionMatch[1];
+    } else {
+      assetPath = assetPath.replace(/^\/+/, '');
+    }
+    assetPath = assetPath.replace(/\.[^/.]+$/, '');
+    return assetPath ? decodeURIComponent(assetPath) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function cleanupCloudinaryImages(imageUrls) {
+  const uniqueUrls = [...new Set(imageUrls.filter(Boolean))];
+  const publicIds = uniqueUrls.map(extractCloudinaryPublicId).filter(Boolean);
+  const summary = { attempted: publicIds.length, deleted: 0, failed: 0 };
+
+  if (publicIds.length === 0) return summary;
+
+  const results = await Promise.allSettled(
+    publicIds.map(pid => cloudinary.uploader.destroy(pid))
+  );
+
+  results.forEach((res, idx) => {
+    if (res.status === 'fulfilled' && res.value && (res.value.result === 'ok' || res.value.result === 'not found')) {
+      summary.deleted += 1;
+    } else {
+      summary.failed += 1;
+      const reason = res.status === 'rejected' ? (res.reason?.message || res.reason) : JSON.stringify(res.value);
+      console.error(`Cloudinary cleanup warning for ${publicIds[idx]}:`, reason);
+    }
+  });
+
+  return summary;
+}
 
 const router = express.Router();
 
@@ -177,7 +233,7 @@ module.exports = function (db) {
           }
         }
       } 
-      // Fallback for Phase 2 legacy team assignment
+      // Fallback for legacy team assignment
       else if (assigned_team !== undefined) {
         newAssignedTeam = assigned_team;
       }
@@ -225,7 +281,7 @@ module.exports = function (db) {
         }
         if (uniqueWorkerIds.length > 0) newWorkerId = uniqueWorkerIds[0];
       } 
-      // Fallback for Phase 2 legacy worker_id assignment
+      // Fallback for legacy worker_id assignment
       else if (worker_id !== undefined) {
         if (worker_id === null || worker_id === '') {
           newWorkerId = null;
@@ -326,11 +382,22 @@ module.exports = function (db) {
         args: [id]
       });
 
-      if (result.rows.length === 0) {
+      const complaint = result.rows[0];
+      if (!complaint) {
         return res.status(404).json({ error: 'Complaint not found.' });
       }
 
-      // Delete dependent records first to satisfy foreign key constraints
+      // Collect all associated image URLs before deleting database records
+      const reportImagesRes = await db.execute({
+        sql: 'SELECT image_path FROM work_reports WHERE complaint_id = ? AND image_path IS NOT NULL',
+        args: [id]
+      });
+      const imageUrls = [
+        complaint.image_path,
+        ...reportImagesRes.rows.map(r => r.image_path)
+      ];
+
+      // Delete dependent records first inside an atomic batch
       await db.batch([
         { sql: 'DELETE FROM complaint_workers WHERE complaint_id = ?', args: [id] },
         { sql: 'DELETE FROM work_reports WHERE complaint_id = ?', args: [id] },
@@ -338,7 +405,15 @@ module.exports = function (db) {
         { sql: 'DELETE FROM complaints WHERE id = ?', args: [id] }
       ], 'write');
 
-      res.json({ message: 'Complaint deleted successfully.' });
+      // Best-effort Cloudinary cleanup after DB deletion so DB state remains consistent even if external cleanup fails
+      let assetCleanup = { attempted: 0, deleted: 0, failed: 0 };
+      try {
+        assetCleanup = await cleanupCloudinaryImages(imageUrls);
+      } catch (cleanupErr) {
+        console.error('Unexpected error during Cloudinary cleanup:', cleanupErr);
+      }
+
+      res.json({ message: 'Complaint deleted successfully.', assetCleanup });
     } catch (err) {
       console.error('Error deleting complaint:', err);
       res.status(500).json({ error: 'Failed to delete complaint.' });
@@ -511,6 +586,10 @@ module.exports = function (db) {
         return res.status(400).json({ error: 'New passwords do not match.' });
       }
 
+      if (typeof newPassword !== 'string' || newPassword.length < 6) {
+        return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+      }
+
       const result = await db.execute({
         sql: 'SELECT * FROM admins WHERE id = ?',
         args: [adminId]
@@ -534,7 +613,7 @@ module.exports = function (db) {
     }
   });
 
-  // --- PHASE 2 WORKER ENDPOINTS ---
+  // --- WORKER ENDPOINTS ---
 
   // GET /api/admin/workers — List all workers
   router.get('/workers', authenticateAdmin, async (req, res) => {
@@ -550,7 +629,11 @@ module.exports = function (db) {
   // POST /api/admin/workers — Create a new worker
   router.post('/workers', authenticateAdmin, async (req, res) => {
     try {
-      const { name, phone, username, password } = req.body;
+      const rawBody = req.body || {};
+      const name = typeof rawBody.name === 'string' ? rawBody.name.trim() : '';
+      const phone = typeof rawBody.phone === 'string' ? rawBody.phone.trim() : '';
+      const username = typeof rawBody.username === 'string' ? rawBody.username.trim() : '';
+      const password = typeof rawBody.password === 'string' ? rawBody.password : '';
       if (!name || !phone || !username || !password) {
         return res.status(400).json({ error: 'Name, phone, username, and password are required.' });
       }
@@ -599,7 +682,7 @@ module.exports = function (db) {
     }
   });
 
-  // --- PHASE 3 TEAM ENDPOINTS ---
+  // --- TEAM ENDPOINTS ---
 
   // GET /api/admin/teams — List all teams
   router.get('/teams', authenticateAdmin, async (req, res) => {
@@ -615,8 +698,9 @@ module.exports = function (db) {
   // POST /api/admin/teams — Create a new team
   router.post('/teams', authenticateAdmin, async (req, res) => {
     try {
-      const { name } = req.body;
+      const name = req.body && typeof req.body.name === 'string' ? req.body.name.trim() : '';
       if (!name) return res.status(400).json({ error: 'Team name is required.' });
+      if (name.length > 100) return res.status(400).json({ error: 'Team name must be 100 characters or less.' });
 
       await db.execute({
         sql: 'INSERT INTO teams (name) VALUES (?)',

@@ -70,6 +70,8 @@
   --badge-assigned-fg:   #3730a3;
   --badge-progress-bg:   #fed7aa;
   --badge-progress-fg:   #c2410c;
+  --badge-verification-bg: #ffedd5;
+  --badge-verification-fg: #9a3412;
   --badge-resolved-bg:   #d1fae5;
   --badge-resolved-fg:   #065f46;
   --badge-overdue-bg:    #fee2e2;
@@ -415,6 +417,7 @@ img { max-width: 100%; display: block; }
 .status-under-review { background: var(--badge-review-bg);   color: var(--badge-review-fg); }
 .status-assigned    { background: var(--badge-assigned-bg);  color: var(--badge-assigned-fg); }
 .status-in-progress { background: var(--badge-progress-bg);  color: var(--badge-progress-fg); }
+.status-awaiting-verification { background: var(--badge-verification-bg); color: var(--badge-verification-fg); }
 .status-resolved    { background: var(--badge-resolved-bg);  color: var(--badge-resolved-fg); }
 
 /* Category badge (used inline in card header) */

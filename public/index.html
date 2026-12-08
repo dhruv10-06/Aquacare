@@ -25,7 +25,7 @@
         <a href="#" onclick="navigateTo('worker-login')" data-page="worker-login">Worker</a>
         <a href="#" onclick="navigateTo('admin-login')" data-page="admin-login" class="nav-admin-btn">Admin</a>
       </div>
-      <button class="nav-mobile-btn" onclick="toggleMobileMenu()">
+      <button class="nav-mobile-btn" onclick="toggleMobileMenu()" aria-label="Toggle navigation menu">
         <span class="material-icons-round">menu</span>
       </button>
     </div>
@@ -163,7 +163,7 @@
     </div>
 
     <!-- Photo Choice Modal -->
-    <div id="photoChoiceModal" class="modal" style="display:none;">
+    <div id="photoChoiceModal" class="modal" style="display:none;" onclick="if(event.target === this) closePhotoChoiceModal()">
       <div class="modal-content form-card" style="max-width: 340px; text-align: center; padding: 24px;">
         <h2 style="font-size: 1.2rem; margin-bottom: 20px;">Upload Photo</h2>
         <div style="display: flex; flex-direction: column; gap: 12px;">
@@ -215,7 +215,7 @@
       </div>
       <div class="form-card track-form">
         <div class="track-input-group">
-          <input type="text" id="trackInput" placeholder="Enter Complaint ID (e.g., AQ-1A2B3C4D)" class="track-input">
+          <input type="text" id="trackInput" placeholder="Enter Complaint ID (e.g., AQ-1A2B3C4D)" class="track-input" onkeydown="if(event.key==='Enter') trackComplaint()">
           <button class="btn btn-primary" onclick="trackComplaint()">
             <span class="material-icons-round">search</span>
             Track
@@ -252,6 +252,19 @@
         </div>
       </div>
 
+      <!-- Visual Progress Tracker -->
+      <div class="progress-tracker" aria-label="Complaint Progress">
+        <div class="progress-step"><div class="progress-dot"></div><span>Submitted</span></div>
+        <div class="progress-line"></div>
+        <div class="progress-step"><div class="progress-dot"></div><span>Under Review</span></div>
+        <div class="progress-line"></div>
+        <div class="progress-step"><div class="progress-dot"></div><span>Assigned</span></div>
+        <div class="progress-line"></div>
+        <div class="progress-step"><div class="progress-dot"></div><span>In Progress</span></div>
+        <div class="progress-line"></div>
+        <div class="progress-step"><div class="progress-dot"></div><span>Resolved</span></div>
+      </div>
+
       <!-- Chronological Status History -->
       <div style="margin-top: 1.5rem; border-top: 1px solid #eee; padding-top: 1rem;">
         <h3 style="margin-top:0; font-size: 1.1rem;">Status History</h3>
@@ -284,11 +297,11 @@
         <form onsubmit="adminLogin(event)">
           <div class="form-group">
             <label for="adminUser">Username</label>
-            <input type="text" id="adminUser" placeholder="Enter username" required>
+            <input type="text" id="adminUser" placeholder="Enter username" autocomplete="username" required>
           </div>
           <div class="form-group">
             <label for="adminPass">Password</label>
-            <input type="password" id="adminPass" placeholder="Enter password" required>
+            <input type="password" id="adminPass" placeholder="Enter password" autocomplete="current-password" required>
           </div>
           <div id="loginError" class="error-message" style="display:none;"></div>
           <button type="submit" class="btn btn-primary btn-lg btn-full">
@@ -325,24 +338,24 @@
       </div>
 
       <!-- Change Password Modal (Hidden by default) -->
-      <div id="changePasswordModal" class="modal" style="display:none;">
+      <div id="changePasswordModal" class="modal" style="display:none;" onclick="if(event.target === this) closeChangePasswordModal()">
         <div class="modal-content form-card">
           <div class="modal-header">
             <h2>Change Password</h2>
-            <span class="close-modal" onclick="closeChangePasswordModal()">&times;</span>
+            <span class="close-modal" onclick="closeChangePasswordModal()" role="button" aria-label="Close modal">&times;</span>
           </div>
           <form onsubmit="changePassword(event)">
             <div class="form-group">
               <label for="currentPassword">Current Password</label>
-              <input type="password" id="currentPassword" required>
+              <input type="password" id="currentPassword" autocomplete="current-password" required>
             </div>
             <div class="form-group">
               <label for="newPassword">New Password</label>
-              <input type="password" id="newPassword" required>
+              <input type="password" id="newPassword" minlength="6" autocomplete="new-password" required>
             </div>
             <div class="form-group">
               <label for="confirmPassword">Confirm New Password</label>
-              <input type="password" id="confirmPassword" required>
+              <input type="password" id="confirmPassword" minlength="6" autocomplete="new-password" required>
             </div>
             <div id="pwdError" class="error-message" style="display:none;"></div>
             <button type="submit" class="btn btn-primary btn-full">
@@ -353,7 +366,7 @@
       </div>
       
       <!-- Workers Modal -->
-      <div id="workersModal" class="modal" style="display:none;">
+      <div id="workersModal" class="modal" style="display:none;" onclick="if(event.target === this) closeWorkersModal()">
         <div class="modal-content form-card" style="max-width: 600px;">
           <div class="modal-header">
             <h2>Maintenance Directory</h2>
@@ -378,7 +391,7 @@
       </div>
       
       <!-- Teams Modal -->
-      <div id="teamsModal" class="modal" style="display:none;">
+      <div id="teamsModal" class="modal" style="display:none;" onclick="if(event.target === this) closeTeamsModal()">
         <div class="modal-content form-card" style="max-width: 600px;">
           <div class="modal-header">
             <h2>Maintenance Teams</h2>
@@ -400,7 +413,7 @@
       </div>
 
       <!-- Team Members Modal -->
-      <div id="teamMembersModal" class="modal" style="display:none;">
+      <div id="teamMembersModal" class="modal" style="display:none;" onclick="if(event.target === this) closeTeamMembersModal()">
         <div class="modal-content form-card" style="max-width: 600px;">
           <div class="modal-header">
             <h2 id="teamMembersTitle">Team Members</h2>
@@ -448,7 +461,7 @@
       </div>
 
       <!-- Verify Report Modal -->
-      <div id="verifyReportModal" class="modal" style="display:none;">
+      <div id="verifyReportModal" class="modal" style="display:none;" onclick="if(event.target === this) closeVerifyModal()">
         <div class="modal-content form-card" style="max-width: 600px;">
           <div class="modal-header">
             <h2>Verify Work Report</h2>
@@ -491,6 +504,7 @@
           <option value="Under Review">Under Review</option>
           <option value="Assigned">Assigned</option>
           <option value="In Progress">In Progress</option>
+          <option value="Awaiting Admin Verification">Awaiting Admin Verification</option>
           <option value="Resolved">Resolved</option>
         </select>
         <select id="categoryFilter" onchange="loadComplaints()">
@@ -523,11 +537,11 @@
         <form id="workerLoginForm" onsubmit="handleWorkerLogin(event)">
           <div class="form-group">
             <label for="workerUsername">Username</label>
-            <input type="text" id="workerUsername" placeholder="Enter your username" required>
+            <input type="text" id="workerUsername" placeholder="Enter your username" autocomplete="username" required>
           </div>
           <div class="form-group">
             <label for="workerPassword">Password</label>
-            <input type="password" id="workerPassword" placeholder="Enter your password" required>
+            <input type="password" id="workerPassword" placeholder="Enter your password" autocomplete="current-password" required>
           </div>
           <button type="submit" class="btn btn-primary btn-full btn-lg" style="margin-top: 0.5rem;">Sign In</button>
         </form>
@@ -571,7 +585,7 @@
       </div>
       
       <!-- Submit Report Modal -->
-      <div id="submitReportModal" class="modal" style="display:none;">
+      <div id="submitReportModal" class="modal" style="display:none;" onclick="if(event.target === this) closeSubmitReportModal()">
         <div class="modal-content form-card" style="max-width: 600px;">
           <div class="modal-header">
             <h2>Submit Completion Report</h2>
@@ -631,7 +645,7 @@
   <footer class="footer">
     <div class="footer-content">
       <p>AquaCare — Smart Water Leakage Reporting System</p>
-      <p class="footer-sub">Built as an Engineering Project • 2026</p>
+      <p class="footer-sub">Civic Water Infrastructure Management • 2026</p>
     </div>
   </footer>
 

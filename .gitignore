@@ -9,3 +9,4 @@ server/uploads/*
 *.db-wal
 server/backup-local/
 dummy.jpg
+dummy_test.jpg

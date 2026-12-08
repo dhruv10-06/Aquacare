@@ -34,7 +34,7 @@ async function testDB() {
     )
   `);
   
-  // Fake Phase 2 schema
+  // Legacy schema fixture
   await rawDb.execute("ALTER TABLE complaints ADD COLUMN worker_id INTEGER REFERENCES workers(id)");
   await rawDb.execute("ALTER TABLE complaints ADD COLUMN deadline TEXT");
   await rawDb.execute("ALTER TABLE complaints ADD COLUMN legacy_assigned_team TEXT");

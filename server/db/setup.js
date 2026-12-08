@@ -79,7 +79,7 @@ async function initializeDatabase() {
     await db.execute('UPDATE complaints SET legacy_assigned_team = assigned_team WHERE assigned_team IS NOT NULL AND worker_id IS NULL');
   }
 
-  // Phase 3 Additions to complaints
+  // Team assignment and status tracking columns on complaints
   const hasTeamId = tableInfo.rows.some(row => row.name === 'team_id');
   if (!hasTeamId) {
     await db.execute('ALTER TABLE complaints ADD COLUMN team_id INTEGER REFERENCES teams(id)');
@@ -95,7 +95,7 @@ async function initializeDatabase() {
     await db.execute('ALTER TABLE complaints ADD COLUMN leader_id INTEGER REFERENCES workers(id)');
   }
 
-  // Create Phase 3 Tables
+  // Create teams, assignments, work reports, and status history tables
   await db.execute(`
     CREATE TABLE IF NOT EXISTS teams (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -175,7 +175,7 @@ async function initializeDatabase() {
     }
   }
 
-  // Phase 3 Data Migrations (Must run after workers table exists)
+  // Data Migrations (Must run after workers table exists)
   // 1. Migrate existing worker_id into complaint_workers idempotently
   await db.execute(`
     INSERT INTO complaint_workers (complaint_id, worker_id)

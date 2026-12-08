@@ -373,6 +373,18 @@ function previewImage(e) {
   const file = e.target.files[0];
   if (!file) return;
 
+  const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+  if (!allowedTypes.includes(file.type.toLowerCase())) {
+    showToast('Please select a JPG, PNG, or WebP image file.', 'error');
+    clearImage();
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    showToast('Image file size must be 5 MB or less.', 'error');
+    clearImage();
+    return;
+  }
+
   const reader = new FileReader();
   reader.onload = function (event) {
     document.getElementById('previewImg').src = event.target.result;
@@ -429,7 +441,7 @@ async function trackComplaint() {
     const data = await res.json();
 
     if (!res.ok) {
-      resultDiv.innerHTML = `<div class="track-result-card"><div class="empty-state"><span class="material-icons-round">search_off</span><p>${data.error}</p></div></div>`;
+      resultDiv.innerHTML = `<div class="track-result-card"><div class="empty-state"><span class="material-icons-round">search_off</span><p>${escapeHtml(data.error || 'Complaint not found.')}</p></div></div>`;
       return;
     }
 
@@ -657,7 +669,7 @@ async function loadStats(category = null) {
       headers: { 'Authorization': `Bearer ${adminToken}` }
     });
 
-    if (res.status === 401) { adminLogout(); return; }
+    if (res.status === 401 || res.status === 403) { adminLogout(); return; }
     const data = await res.json();
 
     document.getElementById('statTotal').textContent = data.total;
@@ -690,7 +702,7 @@ async function loadComplaints() {
       headers: { 'Authorization': `Bearer ${adminToken}` }
     });
 
-    if (res.status === 401) { adminLogout(); return; }
+    if (res.status === 401 || res.status === 403) { adminLogout(); return; }
     const complaints = await res.json();
     
     await fetchWorkers(); // Ensure workers are loaded before rendering
@@ -716,12 +728,16 @@ async function loadComplaints() {
 }
 
 function renderComplaintCard(c) {
-  const statusOptions = ['Submitted', 'Under Review', 'Assigned', 'In Progress', 'Resolved']
+  const baseStatuses = ['Submitted', 'Under Review', 'Assigned', 'In Progress', 'Resolved'];
+  let statusOptions = baseStatuses
     .map(s => `<option value="${s}" ${s === c.status ? 'selected' : ''}>${s}</option>`)
     .join('');
+  if (c.status === 'Awaiting Admin Verification') {
+    statusOptions += `<option value="Awaiting Admin Verification" selected disabled>Awaiting Admin Verification</option>`;
+  }
 
   const imageHtml = c.image_path
-    ? `<img class="complaint-card-image" src="${c.image_path}" alt="Complaint photo" onclick="window.open('${c.image_path}', '_blank')">`
+    ? `<img class="complaint-card-image" src="${escapeHtml(c.image_path)}" alt="Complaint photo" onclick="window.open(this.src, '_blank', 'noopener,noreferrer')">`
     : '';
 
   let isOverdue = false;
@@ -758,8 +774,8 @@ function renderComplaintCard(c) {
     <div class="complaint-card" id="card-${c.id}">
       <div class="complaint-card-header">
         <div>
-          <span class="complaint-card-id">${c.complaint_id}</span>
-          <span class="status-badge ${getStatusClass(c.status)}">${c.status}</span>
+          <span class="complaint-card-id">${escapeHtml(c.complaint_id)}</span>
+          <span class="status-badge ${getStatusClass(c.status)}">${escapeHtml(c.status)}</span>
           <span class="status-badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-weight: 500;">
             <span class="material-icons-round" style="font-size:13px; vertical-align:-2px; margin-right:3px;">category</span>${escapeHtml(categoryName)}
           </span>
@@ -882,8 +898,8 @@ async function updateComplaint(id, status, team_id, worker_ids, deadline, leader
       body: JSON.stringify(body)
     });
 
-    if (res.status === 401) { adminLogout(); return; }
-    const data = await res.json();
+    if (res.status === 401 || res.status === 403) { adminLogout(); return; }
+    const data = await res.json().catch(() => ({}));
 
     if (!res.ok) throw new Error(data.error);
 
@@ -914,7 +930,7 @@ async function deleteComplaint(id) {
   const errorDiv = document.getElementById('deleteError');
   const btn = document.getElementById('confirmDeleteBtn');
   btn.disabled = true;
-  const originalText = btn.textContent;
+  const originalHtml = btn.innerHTML;
   btn.textContent = 'Deleting...';
   
   try {
@@ -923,10 +939,10 @@ async function deleteComplaint(id) {
       headers: { 'Authorization': `Bearer ${adminToken}` }
     });
 
-    if (res.status === 401) { adminLogout(); return; }
+    if (res.status === 401 || res.status === 403) { adminLogout(); return; }
     
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to delete complaint.');
 
     closeDeleteModal();
     showToast('Complaint deleted successfully!', 'success');
@@ -940,7 +956,7 @@ async function deleteComplaint(id) {
     errorDiv.style.display = 'block';
   } finally {
     btn.disabled = false;
-    btn.textContent = originalText;
+    btn.innerHTML = originalHtml;
   }
 }
 
@@ -1124,6 +1140,7 @@ function getStatusClass(status) {
     'Under Review': 'status-under-review',
     'Assigned': 'status-assigned',
     'In Progress': 'status-in-progress',
+    'Awaiting Admin Verification': 'status-awaiting-verification',
     'Resolved': 'status-resolved'
   };
   return map[status] || '';
@@ -1322,7 +1339,7 @@ function openVerifyModal(complaintId) {
   btn.className = 'btn btn-primary';
   currentVerifyAction = 'Approve';
   
-  document.getElementById('verifyReportModal').style.display = 'block';
+  document.getElementById('verifyReportModal').style.display = 'flex';
 }
 
 function closeVerifyModal() {
@@ -1358,7 +1375,7 @@ async function submitVerification(e) {
   }
   
   const btn = document.getElementById('approveBtn');
-  const originalText = btn.textContent;
+  const originalHtml = btn.innerHTML;
   btn.disabled = true;
   btn.textContent = 'Processing...';
   
@@ -1375,7 +1392,7 @@ async function submitVerification(e) {
       })
     });
     
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Verification failed');
     
     showToast(`Work ${currentVerifyAction === 'Approve' ? 'Approved' : 'Rejected'} successfully!`, 'success');
@@ -1387,9 +1404,37 @@ async function submitVerification(e) {
     showToast(err.message, 'error');
   } finally {
     btn.disabled = false;
-    btn.textContent = originalText;
+    btn.innerHTML = originalHtml;
   }
 }
+
+// Close open modals on Escape key
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const webcamModal = document.getElementById('webcamModal');
+  if (webcamModal && webcamModal.style.display !== 'none') {
+    closeWebcamModal();
+    return;
+  }
+  const closers = [
+    ['photoChoiceModal', closePhotoChoiceModal],
+    ['workerPhotoChoiceModal', () => typeof closeWorkerPhotoChoiceModal === 'function' && closeWorkerPhotoChoiceModal()],
+    ['submitReportModal', () => typeof closeSubmitReportModal === 'function' && closeSubmitReportModal()],
+    ['verifyReportModal', closeVerifyModal],
+    ['deleteComplaintModal', closeDeleteModal],
+    ['teamMembersModal', closeTeamMembersModal],
+    ['teamsModal', closeTeamsModal],
+    ['workersModal', closeWorkersModal],
+    ['changePasswordModal', closeChangePasswordModal]
+  ];
+  for (const [id, fn] of closers) {
+    const el = document.getElementById(id);
+    if (el && el.style.display && el.style.display !== 'none') {
+      fn();
+      break;
+    }
+  }
+});
 
 // --- Init ---
 (function init() {

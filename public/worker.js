@@ -316,8 +316,15 @@ function triggerWorkerGallery() {
 function handleReportImageSelect(e) {
   const file = e.target.files[0];
   if (!file) return;
-  if (!file.type.startsWith('image/')) {
-    showToast('Please select a valid image file.', 'error');
+  const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+  if (!allowedTypes.includes(file.type.toLowerCase())) {
+    showToast('Please select a JPG, PNG, or WebP image file.', 'error');
+    clearReportImage();
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    showToast('Evidence photo size must be 5 MB or less.', 'error');
+    clearReportImage();
     return;
   }
   
@@ -370,8 +377,9 @@ async function submitWorkerReport(e) {
   }
   
   const btn = document.getElementById('submitReportBtn');
+  const originalHtml = btn.innerHTML;
   btn.disabled = true;
-  btn.textContent = 'Submitting...';
+  btn.innerHTML = '<span class="material-icons-round">hourglass_top</span> Submitting...';
   
   const complaintId = document.getElementById('reportComplaintId').value;
   const notes = document.getElementById('reportNotes').value;
@@ -387,12 +395,10 @@ async function submitWorkerReport(e) {
       body: formData
     });
     
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     
     if (!res.ok) {
       showToast(data.error || 'Failed to submit report', 'error');
-      btn.disabled = false;
-      btn.textContent = 'Submit Report';
       return;
     }
     
@@ -404,6 +410,6 @@ async function submitWorkerReport(e) {
     showToast('Network error while submitting report.', 'error');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Submit Report';
+    btn.innerHTML = originalHtml;
   }
 }

@@ -18,6 +18,16 @@ const storage = new CloudinaryStorage({
 const upload = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
+  fileFilter: (req, file, cb) => {
+    const allowedMimeTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!file.mimetype || !allowedMimeTypes.includes(file.mimetype.toLowerCase())) {
+      const err = new Error('Only JPG, PNG, and WebP image files are allowed.');
+      err.code = 'INVALID_FILE_TYPE';
+      err.status = 400;
+      return cb(err);
+    }
+    cb(null, true);
+  }
 });
 
 const router = express.Router();
@@ -229,7 +239,8 @@ module.exports = function (db) {
     try {
       const workerId = req.worker.id;
       const complaintId = req.params.id;
-      const { notes } = req.body;
+      const rawNotes = req.body ? req.body.notes : '';
+      const notes = typeof rawNotes === 'string' ? rawNotes.trim() : '';
       const imagePath = req.file ? req.file.path : null;
 
       // 1. Complaint must exist
@@ -258,6 +269,10 @@ module.exports = function (db) {
       if (!notes) {
         cleanupUpload();
         return res.status(400).json({ error: 'Completion notes are required.' });
+      }
+      if (notes.length > 2000) {
+        cleanupUpload();
+        return res.status(400).json({ error: 'Completion notes exceed maximum length of 2000 characters.' });
       }
       if (!imagePath) {
         return res.status(400).json({ error: 'Evidence photo is required.' });

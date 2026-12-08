@@ -101,8 +101,13 @@ async function testTransparencyAPI() {
   console.log('No worker phone numbers leaked:', !JSON.stringify(data).includes('1111111111') ? '✅' : '❌');
   console.log('No worker password hashes leaked:', !JSON.stringify(data).includes('workerpw') ? '✅' : '❌');
 
-  server.close();
-  process.exit(0);
+  await new Promise(resolve => server.close(resolve));
+  if (typeof db.close === 'function') {
+    db.close();
+  }
 }
 
-testTransparencyAPI().catch(console.error);
+testTransparencyAPI().catch(err => {
+  console.error(err);
+  process.exit(1);
+});
