@@ -493,19 +493,6 @@ The `server/` directory contains nine standalone Node.js integration, security, 
 
 ---
 
-## 14. Screenshots & Live Demo
-
-### Screenshots
-
-Add captures of the running application under a `docs/screenshots/` directory (or link hosted images) before publishing to your portfolio:
-
-| View | Recommended Capture | Placeholder |
-|---|---|---|
-| **Citizen Home & Reporting** | Landing page and complaint form with category selector and photo upload area | `<!-- Add screenshot: docs/screenshots/citizen-report.png -->` |
-| **Desktop Webcam Capture** | Live webcam modal with capture/retake/confirm controls | `<!-- Add screenshot: docs/screenshots/webcam-capture.png -->` |
-| **Complaint Tracking** | Track result card showing progress tracker, status history, and approved repair proof | `<!-- Add screenshot: docs/screenshots/track-complaint.png -->` |
-| **Admin Dashboard** | Statistics cards, search/filters, pending report verification queue, and team/leader assignment controls | `<!-- Add screenshot: docs/screenshots/admin-dashboard.png -->` |
-| **Worker Dashboard** | Team task cards with Designated Team Leader badge, Start Work button, and Completion Report modal | `<!-- Add screenshot: docs/screenshots/worker-dashboard.png -->` |
 
 ### Live Demo
 
